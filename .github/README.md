@@ -39,9 +39,13 @@ You need:
 
 Sign-in needs an app registration of your own. Don't use the official launcher's ID, Horizon's or anyone else's.
 
-1. In the [Azure portal](https://portal.azure.com), register an app for **personal Microsoft accounts only**, and
-   turn on **Allow public client flows**.
-2. Ask Mojang to approve it at <https://aka.ms/mce-reviewappid>. Until then, sign-in fails at the last step.
+1. In the [Azure portal](https://portal.azure.com), register an app for **personal Microsoft accounts only**. If it
+   says you need a directory, a free Azure account comes with one. You don't need a client secret.
+2. Under **Authentication**, turn on **Allow public client flows**.
+3. Also under **Authentication**, add the **Mobile and desktop applications** platform with the redirect URI
+   `https://login.microsoftonline.com/common/oauth2/nativeclient`. If Microsoft still says the app "must be marked as
+   'mobile'", check steps 2 and 3, then wait a few minutes.
+4. Ask Mojang to approve it at <https://aka.ms/mce-reviewappid>. Until then, sign-in fails at the last step.
 
 Horizon's [notes on sign-in](../docs/microsoft-account.md) cover
 this in more detail.
