@@ -1,0 +1,116 @@
+<p align="center"><img src="../ios/sunup/docs/icon.png" width="128" alt="Sunup's icon: a square sun rising over water"></p>
+
+# Sunup
+
+Sunup plays Minecraft: Java Edition 26.4.1 on iPhone. It is a small Swift app around
+[Horizon](https://github.com/horizon-rust/horizon), a rewrite of Java Edition in Rust that draws with Metal and
+needs no Java on the phone. This fork holds Horizon as it was on 28 December 2026, and adds Sunup in
+[`ios/sunup`](../ios/sunup): the start screen, the Microsoft sign-in and the build for a real device. Horizon's own
+README is [here](../README.md).
+
+![The start screen: a block landscape at sunrise, with a Play button](../ios/sunup/docs/start-screen.png)
+
+The sun on the start screen rises as you get closer to playing.
+
+> **You bring your own Minecraft.** Sunup contains none of Mojang's files, and it only starts for a Microsoft
+> account that owns Java Edition.
+
+## Status
+
+Early. It has been run on one device, an iPhone 17 with iOS 27.0:
+
+- The game reaches its menu in about 12 seconds, and a new single-player world loads, plays and saves.
+- **The sign-in in this repo is untested.** It needs an Azure app that Mojang has approved, and there isn't one yet.
+- Long sessions, multiplayer, the Nether and iPad are untested.
+- The graphics benchmark in the video settings doesn't work: iOS doesn't let an app start a second process.
+- The narrator doesn't work on iOS.
+
+## Build it
+
+You need:
+
+- a Mac with Xcode, [rustup](https://rustup.rs) and Java 25 or newer
+- several GB of free disk space
+- an Apple signing identity, and a provisioning profile that covers your device and bundle ID
+- your own Minecraft: Java Edition, with 26.4.1 installed and run once from the official launcher
+- a client ID for the sign-in (see below)
+
+### 1. Get a client ID
+
+Sign-in needs an app registration of your own. Don't use the official launcher's ID, Horizon's or anyone else's.
+
+1. In the [Azure portal](https://portal.azure.com), register an app for **personal Microsoft accounts only**, and
+   turn on **Allow public client flows**.
+2. Ask Mojang to approve it at <https://aka.ms/mce-reviewappid>. Until then, sign-in fails at the last step.
+
+Horizon's [notes on sign-in](../docs/microsoft-account.md) cover
+this in more detail.
+
+### 2. Build the app
+
+`build.sh` builds the engine, then builds and signs the app. The first build takes a while. Run everything from the top
+folder of the repo.
+
+```sh
+rustup toolchain install 1.99.1 --profile minimal --target aarch64-apple-ios
+
+IDENTITY="<signing identity>" \
+PROFILE="<path to your .mobileprovision>" \
+BUNDLE_ID="<your bundle ID>" \
+CLIENT_ID="<your client ID>" \
+ios/sunup/build.sh
+```
+
+`security find-identity -v -p codesigning` lists your identities. After changing only the Swift files, add
+`SKIP_ENGINE=1` to reuse the engine.
+
+### 3. Prepare the game files
+
+This turns your own copy of Minecraft into the files the engine reads. It needs the 26.4.1 **server** jar too, from
+[minecraft.net](https://www.minecraft.net/download/server).
+
+```sh
+cargo +1.99.1 run --locked --profile fast -p horizon-prepare -- \
+    --prepare --complete --server-jar <path to server.jar> --output ios/sunup/resources
+```
+
+### 4. Put it on the phone
+
+`xcrun devicectl list devices` shows your device's ID.
+
+```sh
+xcrun devicectl device install app --device <device> ~/Library/Caches/Sunup/Sunup.app
+
+xcrun devicectl device copy to --device <device> \
+    --domain-type appDataContainer --domain-identifier <your bundle ID> \
+    --source ios/sunup/resources --destination Documents/resources
+```
+
+Open Sunup, tap **Sign in and play**, and enter the code on Microsoft's page.
+
+## Good to know
+
+- Deleting the app deletes its worlds. They are in **Files > On My iPhone > Sunup > saves**, so copy them out first.
+- Each version of Sunup plays one version of Minecraft, the one its copy of Horizon supports.
+- If the game doesn't start, look at `stderr.log` and `logs/latest.log` in the same folder. Check a log for private
+  details before you share it.
+
+## What's in `ios/sunup`
+
+| File | What it does |
+|---|---|
+| `app/App.swift` | Opens the start screen and hands over to the game |
+| `app/Start.swift` | The start screen and its steps |
+| `app/Dawn.swift` | Draws the landscape |
+| `app/Account.swift` | Microsoft, Xbox Live and Minecraft sign-in; the token stays in the Keychain |
+| `app/icon/draw.swift` | Draws the icon |
+| `build.sh` | Builds the engine and the app, and signs it |
+
+## Licence
+
+Sunup is under the [GNU LGPL 3.0 or later](../LICENSE), like Horizon. If you share a built app, Horizon's
+[third-party notices](../THIRD_PARTY_NOTICES.md) apply to it too.
+
+Sunup is not part of the Horizon project.
+
+NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.

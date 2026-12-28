@@ -1,0 +1,12 @@
+# Minecraft's files are Mojang's: never commit them
+/resources/
+*.jar
+# Signing and sessions
+*.mobileprovision
+*.p12
+*.cer
+session.json
+# Local tools
+.DS_Store
+.claude-flow/
+.swarm/
