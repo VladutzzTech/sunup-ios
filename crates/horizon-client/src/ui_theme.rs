@@ -901,7 +901,7 @@ fn draw_boot_at(atlas: &HudAtlas, batch: &mut HudBatch, t: f32) {
     let mut ui = Ui::new(atlas, batch, (0.0, 0.0));
     let (size, small, block) = boot_wordmark_sizes(&ui);
     let top = (ui.h - block) / 2.0;
-    let word = "Horizon";
+    let word = "Sunup";
     let left = (ui.w - ui.measure(Face::SemiBold, size, word)) / 2.0;
     let d = ui.density;
     let fill = |ui: &mut Ui, x: f32, y: f32, w: f32, h: f32, c: u32| {
@@ -1017,6 +1017,8 @@ pub fn draw_boot_log(atlas: &HudAtlas, batch: &mut HudBatch, logs: &[String]) {
         } else {
             std::borrow::Cow::Borrowed(text.as_str())
         };
+        // Only on this screen: the log file keeps the engine's own name.
+        let text = text.replace("Horizon", "Sunup");
         let chunks = wrapping_lines(&ui, Face::Mono, size, &text, max_w);
         for chunk in chunks.iter().rev() {
             if drawn == max_rows {
