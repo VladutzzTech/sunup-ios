@@ -62,6 +62,8 @@ final class StartModel: ObservableObject {
 
     func cancel() { work?.cancel() }
 
+    func hold(_ reason: String) { fail(reason) }
+
     func signOut() {
         TokenStore.clear()
         remember(nil)
@@ -81,17 +83,33 @@ final class StartModel: ObservableObject {
     }
 }
 
-private enum Ink {
+enum Ink {
     static let text = Color(hex: 0xF6F1EA)
     static let soft = Color(hex: 0xC3C9D6)
     static let ember = Color(hex: 0xFFB66B)
     static let onEmber = Color(hex: 0x24130A)
     static let alert = Color(hex: 0xFF9C8A)
     static let veil = Color(hex: 0x060B16)
+    static let card = Color.white.opacity(0.08)
+}
+
+enum Page: String, CaseIterable, Identifiable {
+    case play = "Play", addOns = "Add-ons", settings = "Settings"
+    var id: String { rawValue }
+    var icon: String {
+        switch self {
+        case .play: return "play.fill"
+        case .addOns: return "puzzlepiece.extension.fill"
+        case .settings: return "gearshape.fill"
+        }
+    }
 }
 
 struct StartView: View {
     @ObservedObject var model: StartModel
+    @StateObject private var addOns = AddOnsModel()
+    @StateObject private var settings = SettingsModel()
+    @State var page = Page.play
     @Environment(\.openURL) private var openURL
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var arrived = false
@@ -116,13 +134,26 @@ struct StartView: View {
             ], startPoint: .leading, endPoint: .trailing)
             .ignoresSafeArea()
 
-            ViewThatFits(in: .vertical) {
-                panel
-                ScrollView { panel }.scrollBounceBehavior(.basedOnSize)
+            if page != .play { Ink.veil.opacity(0.72).ignoresSafeArea() }
+
+            HStack(spacing: 0) {
+                // Nothing to switch to while signing in or starting.
+                if !model.busy { rail }
+                switch page {
+                case .play:
+                    ViewThatFits(in: .vertical) {
+                        panel
+                        ScrollView { panel }.scrollBounceBehavior(.basedOnSize)
+                    }
+                    .frame(maxWidth: 440, alignment: .leading)
+                    .padding(.horizontal, 24)
+                    .padding(.vertical, 12)
+                case .addOns:
+                    AddOnsView(model: addOns).modifier(Sheet())
+                case .settings:
+                    SettingsView(model: settings).modifier(Sheet())
+                }
             }
-            .frame(maxWidth: 440, alignment: .leading)
-            .padding(.horizontal, 24)
-            .padding(.vertical, 12)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .preferredColorScheme(.dark)
@@ -130,6 +161,28 @@ struct StartView: View {
         .animation(.easeOut(duration: 0.24), value: model.code?.userCode)
         .animation(.easeOut(duration: 0.24), value: model.busy)
         .onAppear { arrived = true }
+    }
+
+    private var rail: some View {
+        VStack(spacing: 8) {
+            ForEach(Page.allCases) { item in
+                Button { page = item } label: {
+                    VStack(spacing: 4) {
+                        Image(systemName: item.icon).font(.title3)
+                        Text(item.rawValue).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                    }
+                    .foregroundStyle(page == item ? Ink.ember : Ink.soft)
+                    .frame(width: 76, height: 64)
+                    .background(page == item ? Ink.card : .clear,
+                                in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(page == item ? .isSelected : [])
+            }
+        }
+        .padding(.leading, 12)
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 
     private var panel: some View {
@@ -155,7 +208,7 @@ struct StartView: View {
             detail.padding(.top, 4)
 
             HStack(spacing: 12) {
-                Button { model.start() } label: {
+                Button { play() } label: {
                     HStack(spacing: 10) {
                         if model.busy {
                             ProgressView().tint(Ink.onEmber)
@@ -175,6 +228,13 @@ struct StartView: View {
             }
             .padding(.top, 20)
         }
+    }
+
+    private func play() {
+        // The game rewrites the files an install is still changing.
+        if let installing = addOns.installing {
+            model.hold("\(installing.title) is still installing. Wait for it, or cancel it in Add-ons.")
+        } else { model.start() }
     }
 
     private var greeting: String {
@@ -232,6 +292,24 @@ struct StartView: View {
     }
 }
 
+struct PageTitle: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+    var body: some View {
+        Text(text).font(.title.weight(.heavy)).fontWidth(.expanded).lineLimit(1)
+            .foregroundStyle(Ink.text).accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// A page beside the rail, wide enough to read but not stretched across an iPad.
+private struct Sheet: ViewModifier {
+    func body(content: Content) -> some View {
+        content.frame(maxWidth: 760, maxHeight: .infinity, alignment: .topLeading)
+            .padding(.horizontal, 24).padding(.top, 16)
+            .frame(maxWidth: .infinity)
+    }
+}
+
 private struct Main: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -245,7 +323,7 @@ private struct Main: ButtonStyle {
     }
 }
 
-private struct Quiet: ButtonStyle {
+struct Quiet: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.body.weight(.semibold)).foregroundStyle(Ink.text)

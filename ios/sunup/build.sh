@@ -22,6 +22,9 @@ if [ -z "${SKIP_ENGINE:-}" ]; then
         export IPHONEOS_DEPLOYMENT_TARGET=17.0 CARGO_INCREMENTAL=0
         cargo "+$(cat tools/ci/rust-version)" build --locked --profile fast -p horizon-ios \
             --target aarch64-apple-ios --target-dir "$root/target"
+        # The mod converter, apart from the engine: the app uses it before the game loads.
+        cargo "+$(cat tools/ci/rust-version)" build --locked --profile fast -p sunup-tools \
+            --target aarch64-apple-ios --target-dir "$root/target/tools"
     )
 fi
 
@@ -45,11 +48,14 @@ xcrun actool "$icons" --compile "$app" --platform iphoneos --minimum-deployment-
     --output-partial-info-plist "$out/icon.plist" >"$out/actool.log"
 /usr/libexec/PlistBuddy -c "Merge $out/icon.plist" "$app/Info.plist"
 
-cp -c "$root/target/aarch64-apple-ios/fast/libhorizon_ios.dylib" "$app/Frameworks/"
-install_name_tool -id @rpath/libhorizon_ios.dylib "$app/Frameworks/libhorizon_ios.dylib"
+cp -c "$root/target/aarch64-apple-ios/fast/libhorizon_ios.dylib" \
+    "$root/target/tools/aarch64-apple-ios/fast/libsunup_tools.dylib" "$app/Frameworks/"
+for library in libhorizon_ios libsunup_tools; do
+    install_name_tool -id "@rpath/$library.dylib" "$app/Frameworks/$library.dylib"
+done
 # The game runs on the main thread, whose stack iOS makes 1 MiB unless the app asks for more.
 xcrun --sdk iphoneos swiftc -parse-as-library -O -target arm64-apple-ios17.0 \
-    "$here"/app/*.swift "$app/Frameworks/libhorizon_ios.dylib" -o "$app/Sunup" \
+    "$here"/app/*.swift "$app"/Frameworks/*.dylib -o "$app/Sunup" \
     -Xlinker -rpath -Xlinker @executable_path/Frameworks -Xlinker -stack_size -Xlinker 0x4000000
 
 # The profile's entitlements, with a wildcard narrowed to this app.
@@ -58,7 +64,7 @@ plutil -extract Entitlements xml1 -o "$out/entitlements.plist" "$out/profile.pli
 team=$(plutil -extract TeamIdentifier.0 raw "$out/profile.plist")
 plutil -replace application-identifier -string "$team.$BUNDLE_ID" "$out/entitlements.plist"
 plutil -replace keychain-access-groups -json "[\"$team.$BUNDLE_ID\"]" "$out/entitlements.plist"
-codesign --force --sign "$IDENTITY" "$app/Frameworks/libhorizon_ios.dylib"
+codesign --force --sign "$IDENTITY" "$app"/Frameworks/*.dylib
 codesign --force --sign "$IDENTITY" --entitlements "$out/entitlements.plist" "$app"
 codesign --verify --strict "$app"
 echo "$app"

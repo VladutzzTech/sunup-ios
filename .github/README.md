@@ -5,15 +5,32 @@
 Sunup plays Minecraft: Java Edition 26.4.1 on iPhone. It is a small Swift app around
 [Horizon](https://github.com/horizon-rust/horizon), a rewrite of Java Edition in Rust that draws with Metal and
 needs no Java on the phone. This fork holds Horizon as it was on 28 December 2026, and adds Sunup in
-[`ios/sunup`](../ios/sunup): the start screen, the Microsoft sign-in and the build for a real device. Horizon's own
+[`ios/sunup`](../ios/sunup): the start screen, the Microsoft sign-in, add-ons, settings and the build for a real device. Horizon's own
 README is [here](../README.md).
 
-![The start screen: a block landscape at sunrise, with a Play button](../ios/sunup/docs/start-screen.png)
+![The start screen: a block landscape before sunrise, with a button to sign in and play, and tabs for Play, Add-ons and Settings](../ios/sunup/docs/start-screen.png)
 
 The sun on the start screen rises as you get closer to playing.
 
 > **You bring your own Minecraft.** Sunup contains none of Mojang's files, and it only starts for a Microsoft
 > account that owns Java Edition.
+
+## Add-ons and settings
+
+![The Add-ons tab, listing resource packs from Modrinth](../ios/sunup/docs/add-ons.png)
+
+**Add-ons** searches [Modrinth](https://modrinth.com) for what is made for 26.4.1:
+
+- **Mods:** Horizon can't run Java code. Sunup converts the blocks, items and recipes it can, says what is left out,
+  and refuses a mod when nothing would work. Most popular mods, such as Sodium, are refused.
+- **Resource packs** are turned on when you download them.
+- **Shaders** are experimental on iPhone, and off until you turn them on.
+- **Data packs** go into the world you pick. Horizon runs only part of what some of them do.
+
+Removing a mod also removes its blocks from your worlds, so try mods in a new world.
+
+**Settings** has the frame rate, the resolution, the touch controls, the storage the game uses, and the logs. The frame
+rate and resolution open up after the first start, once the game has picked what suits your device.
 
 ## Status
 
@@ -21,6 +38,7 @@ Early. It has been run on one device, an iPhone 17 with iOS 27.0:
 
 - The game reaches its menu in about 12 seconds, and a new single-player world loads, plays and saves.
 - **The sign-in in this repo is untested.** It needs an Azure app that Mojang has approved, and there isn't one yet.
+- Downloading, installing and removing add-ons was tested on a Mac. No add-on has been tried in the game on an iPhone.
 - Long sessions, multiplayer, the Nether and iPad are untested.
 - The graphics benchmark in the video settings doesn't work: iOS doesn't let an app start a second process.
 - The narrator doesn't work on iOS.
@@ -107,6 +125,10 @@ Open Sunup, tap **Sign in and play**, and enter the code on Microsoft's page.
 | `app/Start.swift` | The start screen and its steps |
 | `app/Dawn.swift` | Draws the landscape |
 | `app/Account.swift` | Microsoft, Xbox Live and Minecraft sign-in; the token stays in the Keychain |
+| `app/AddOns.swift`, `app/AddOnsView.swift` | Finds, installs, switches and removes add-ons |
+| `app/Convert.swift` | Calls the mod converter in [`ios/rust/sunup-tools`](../ios/rust/sunup-tools) |
+| `app/Settings.swift` | The settings, storage, logs and links |
+| `app/GameFiles.swift` | Reads and writes the game's own settings files |
 | `app/icon/draw.swift` | Draws the icon |
 | `build.sh` | Builds the engine and the app, and signs it |
 
