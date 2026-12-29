@@ -16,11 +16,11 @@
       "versions": [
         {
           "version": "1.1",
-          "buildVersion": "3",
+          "buildVersion": "4",
           "date": "2026-12-29",
-          "localizedDescription": "Updates from inside the app, and a new look.",
-          "downloadURL": "https://github.com/VladutzzTech/sunup-ios/releases/download/sunup-v1.1-beta.2/Sunup-1.1-build-3.ipa",
-          "size": 70029951,
+          "localizedDescription": "Update from inside the app with SideInstaller, SideStore or AltStore.",
+          "downloadURL": "https://github.com/VladutzzTech/sunup-ios/releases/download/sunup-v1.1-beta.3/Sunup-1.1-build-4.ipa",
+          "size": 70043266,
           "minOSVersion": "17.0"
         }
       ],

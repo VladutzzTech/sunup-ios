@@ -6,6 +6,7 @@
 #   BUNDLE_ID   the app's ID, which the profile must cover        required
 #   CLIENT_ID   your own Azure app's client ID, for sign-in
 #   FACTS       the tables for the Install game button (default: target/sunup-facts.zip, if it is there)
+#   UPDATE_FEED the https address of this build's own update file, if iOS may install its updates
 #   OUT_DIR     where the app goes, instead of ~/Library/Caches/Sunup
 #   SKIP_ENGINE=1  reuses the engine built last time
 set -eu
@@ -34,6 +35,7 @@ mkdir -p "$app/Frameworks"
 cp "$here/app/Info.plist" "$app/Info.plist"
 plutil -replace CFBundleIdentifier -string "$BUNDLE_ID" "$app/Info.plist"
 plutil -replace MicrosoftClientID -string "${CLIENT_ID:-}" "$app/Info.plist"
+plutil -replace UpdateFeed -string "${UPDATE_FEED:-}" "$app/Info.plist"
 [ -n "${CLIENT_ID:-}" ] || echo "warning: no CLIENT_ID, so this build can't sign in or start the game" >&2
 cp "$PROFILE" "$app/embedded.mobileprovision"
 # The font's licence has to travel with it.

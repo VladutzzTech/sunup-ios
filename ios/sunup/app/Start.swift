@@ -152,11 +152,24 @@ struct StartView: View {
             // Add-ons and Search show one shared list, so it is loaded and reports back here, once.
             .onChange(of: page) { if page != .search { addOns.text = "" } }
             .task { await updates.check() }
-            .alert("SideStore needed", isPresented: $updates.needsStore) {
+            .alert("Update with", isPresented: $updates.choosing) {
+                ForEach(updates.installers) { installer in
+                    Button(installer.name) { Task { await updates.install(with: installer) } }
+                }
+                Button("Not now", role: .cancel) {}
+            } message: {
+                Text("Pick the app you installed Sunup with. Your worlds stay.")
+            }
+            .alert("Installer app needed", isPresented: $updates.needsInstaller) {
                 Button("How to get it") { openURL(UpdateModel.guide) }
                 Button("Not now", role: .cancel) {}
             } message: {
-                Text("iOS doesn't let Sunup replace itself. SideStore or AltStore installs the update, and your worlds stay.")
+                Text("iOS doesn't let Sunup replace itself. SideInstaller, SideStore or AltStore can do it, and your worlds stay.")
+            }
+            .alert("Installing the update", isPresented: $updates.installing) {
+                Button("OK") {}
+            } message: {
+                Text("Tap Install when iOS asks. Sunup closes, and its icon shows the progress. Your worlds stay.")
             }
             .task(id: listed) { if listed != nil { await addOns.search() } }
             .alert("Add-ons", isPresented: .init(

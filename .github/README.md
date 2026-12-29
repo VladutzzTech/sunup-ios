@@ -39,7 +39,8 @@ Early. It has been run on one device, an iPhone 17 with iOS 27.0:
 
 - The game reaches its menu in about 12 seconds, and a new single-player world loads, plays and saves.
 - **The sign-in** has worked for one tester with Sunup's own client ID. Your own build needs your own approved client ID.
-- **Install game** and **Update** were tested in the simulator only.
+- **Install game** was tested in the simulator only.
+- **Update** worked on an iPhone with SideInstaller. It hasn't been tried with SideStore or AltStore.
 - Downloading, installing and removing add-ons was tested on a Mac. No add-on has been tried in the game on an iPhone.
 - Long sessions, multiplayer, the Nether and iPad are untested.
 - The graphics benchmark in the video settings doesn't work: iOS doesn't let an app start a second process.
@@ -48,7 +49,8 @@ Early. It has been run on one device, an iPhone 17 with iOS 27.0:
 ## Get it without building
 
 The [releases](https://github.com/VladutzzTech/sunup-ios/releases) have an IPA to sideload with
-[SideStore](https://sidestore.io) or [AltStore](https://altstore.io). In SideStore, add this source to get updates too:
+[SideInstaller](https://github.com/FrizzleM/SideInstaller), [SideStore](https://sidestore.io) or
+[AltStore](https://altstore.io). SideStore and AltStore can also follow this source:
 
 ```text
 https://raw.githubusercontent.com/VladutzzTech/sunup-ios/sunup/ios/sunup/source.json
@@ -58,7 +60,8 @@ That IPA has no Minecraft files and can't install them. Make them from your own 
 `resources` folder in **Files > On My iPhone > Sunup**. An update keeps the game files and worlds you have.
 
 Sunup looks for a newer build when it opens and shows **Update**. iOS doesn't let an app replace itself, so the button
-hands the new version to SideStore or AltStore.
+hands the new version to SideInstaller, SideStore or AltStore. Use the app and the Apple account you installed Sunup
+with, or it may arrive as a second app.
 
 ## Build it
 
@@ -140,6 +143,13 @@ xcrun devicectl device copy to --device <device> \
 
 Open Sunup, tap **Sign in and play**, and enter the code on Microsoft's page.
 
+### Updates without another app
+
+iOS can install an update itself if your profile covers the device. Build with
+`UPDATE_FEED=<https address of a folder>/source.json`, run
+`ios/sunup/package-update.sh <Sunup.app> <https address of the folder> <output folder>`, and upload what it writes to
+that folder. The IPA names you and your devices, so keep the address private.
+
 ## Good to know
 
 - Deleting the app deletes its worlds. They are in **Files > On My iPhone > Sunup > saves**, so copy them out first.
@@ -160,10 +170,11 @@ Open Sunup, tap **Sign in and play**, and enter the code on Microsoft's page.
 | `app/Settings.swift` | The settings, storage, logs and links |
 | `app/GameFiles.swift` | Reads and writes the game's own settings files |
 | `app/Install.swift` | Downloads Minecraft from Mojang and builds the game files, in builds that have the tables |
-| `app/Update.swift` | Looks for a newer build and hands it to SideStore or AltStore |
+| `app/Update.swift` | Looks for a newer build and hands it to the app that can install it |
 | `app/icon/draw.swift` | Draws the icon |
 | `app/fonts` | Jersey 10, the font of the Sunup logo, and its licence |
 | `build.sh` | Builds the engine and the app, and signs it |
+| `package-update.sh` | Packs a build signed for your devices as an update iOS can install |
 | `source.json` | The newest release, for the Update button, SideStore and AltStore |
 
 ## Licence
