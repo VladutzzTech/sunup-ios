@@ -8,6 +8,10 @@ final class StartModel: ObservableObject {
     @Published var failed = false
     @Published var busy = false
     @Published var starting = false
+    @Published private(set) var installed = Game.hasFiles
+    /// How much of the game is downloaded, while it is being installed.
+    @Published private(set) var progress: Double?
+    @Published private(set) var building = false
     @Published var signedIn = TokenStore.load() != nil
     /// Only for the greeting; the game gets its name from the session.
     @Published var player = UserDefaults.standard.string(forKey: "player")
@@ -19,13 +23,15 @@ final class StartModel: ObservableObject {
     func start() {
         guard !busy else { return }
         failed = false
-        guard Game.hasFiles else {
+        // The Files app can add or remove them while Sunup is open.
+        installed = Game.hasFiles
+        guard installed || GameInstall.tables != nil else {
             fail("The Minecraft 26.4.1 files are not on this device yet.")
             return
         }
         busy = true
         work = Task {
-            defer { busy = false; starting = false; code = nil }
+            defer { busy = false; starting = false; code = nil; progress = nil; building = false }
             do {
                 let session: GameSession
                 if let token = TokenStore.load() {
@@ -42,6 +48,8 @@ final class StartModel: ObservableObject {
                 signedIn = true
                 remember(session.name)
                 code = nil
+                // Only now: the sign-in has shown that this account owns Java Edition.
+                if !installed { return try await install() }
                 starting = true
                 status = "Starting Minecraft. The screen may go dark for a few seconds."
                 // Lets the sunrise finish: the game holds the main thread once it starts.
@@ -58,6 +66,26 @@ final class StartModel: ObservableObject {
                 if Task.isCancelled { status = "" } else { fail(error.localizedDescription) }
             }
         }
+    }
+
+    private func install() async throws {
+        UIApplication.shared.isIdleTimerDisabled = true
+        defer { UIApplication.shared.isIdleTimerDisabled = false }
+        try await GameInstall.run { [weak self] step in
+            switch step {
+            case .downloading(_, of: 0):
+                self?.progress = 0
+                self?.status = "Connecting to Mojang…"
+            case .downloading(let done, let total):
+                self?.progress = Double(done) / Double(total)
+                self?.status = "Downloaded \(done / 1_000_000) of \(total / 1_000_000) MB. Keep Sunup open."
+            case .building:
+                self?.building = true
+                self?.status = "Setting up the game files…"
+            }
+        }
+        installed = true
+        status = "Minecraft is installed."
     }
 
     func cancel() { work?.cancel() }
@@ -97,6 +125,7 @@ struct StartView: View {
     @ObservedObject var model: StartModel
     @StateObject private var addOns = AddOnsModel()
     @StateObject private var settings = SettingsModel()
+    @StateObject private var updates = UpdateModel()
     @State var page = Page.home
     @Environment(\.openURL) private var openURL
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -122,6 +151,13 @@ struct StartView: View {
             .onAppear { arrived = true }
             // Add-ons and Search show one shared list, so it is loaded and reports back here, once.
             .onChange(of: page) { if page != .search { addOns.text = "" } }
+            .task { await updates.check() }
+            .alert("SideStore needed", isPresented: $updates.needsStore) {
+                Button("How to get it") { openURL(UpdateModel.guide) }
+                Button("Not now", role: .cancel) {}
+            } message: {
+                Text("iOS doesn't let Sunup replace itself. SideStore or AltStore installs the update, and your worlds stay.")
+            }
             .task(id: listed) { if listed != nil { await addOns.search() } }
             .alert("Add-ons", isPresented: .init(
                 get: { addOns.message != nil }, set: { if !$0 { addOns.message = nil } })) {
@@ -167,7 +203,7 @@ struct StartView: View {
     }
 
     private var options: some View {
-        NavigationStack { SettingsView(model: settings).background { scene(dim: 0.66) } }
+        NavigationStack { SettingsView(model: settings, updates: updates).background { scene(dim: 0.66) } }
     }
 
     private func scene(dim: Double) -> some View {
@@ -217,15 +253,19 @@ struct StartView: View {
                 .accessibilityAddTraits(.isHeader)
             Text("Minecraft: Java Edition 26.4.1").foregroundStyle(.secondary)
             detail.padding(.top, 20)
+            if let progress = model.progress {
+                ProgressView(value: progress).tint(Ink.ember).frame(maxWidth: 320).padding(.top, 12)
+                    .accessibilityLabel("Download")
+            }
             HStack(spacing: 12) {
                 Button { play() } label: {
                     HStack(spacing: 8) {
                         if model.busy {
                             ProgressView().tint(Ink.onEmber)
                         } else {
-                            Image(systemName: "play.fill")
+                            Image(systemName: model.installed ? "play.fill" : "arrow.down.circle.fill")
                         }
-                        Text(model.signedIn ? "Play" : "Sign in and play")
+                        Text(action)
                     }
                     .fontWeight(.semibold).foregroundStyle(Ink.onEmber).padding(.horizontal, 12)
                 }
@@ -233,13 +273,26 @@ struct StartView: View {
                 .disabled(model.busy)
                 if model.signedIn && !model.busy {
                     Button("Sign out") { model.signOut() }.glass()
-                } else if model.busy && !model.starting {
+                } else if model.busy && !model.starting && !model.building {
                     Button("Cancel") { model.cancel() }.glass()
                 }
             }
             .controlSize(.large)
             .padding(.top, 20)
+            if let release = updates.release, !model.busy {
+                Button { Task { await updates.install() } } label: {
+                    Label("Update to \(release.version) (\(release.buildVersion))", systemImage: "arrow.down.app")
+                }
+                .glass()
+                .padding(.top, 12)
+            }
         }
+    }
+
+    private var action: String {
+        if model.installed { return model.signedIn ? "Play" : "Sign in and play" }
+        if model.progress != nil { return "Installing" }
+        return model.signedIn ? "Install game" : "Sign in and install"
     }
 
     private func play() {
@@ -263,6 +316,9 @@ struct StartView: View {
 
     private var idle: String {
         guard model.signedIn else { return "Use the Microsoft account that owns Java Edition." }
+        if !model.installed, GameInstall.tables != nil {
+            return "Minecraft isn't on this device yet. It's a \(GameInstall.download) download from Mojang, so use Wi-Fi."
+        }
         return [
             lastPlayed.map { "Last played: \($0.name), \($0.when)" },
             model.player.map { "Signed in as \($0)" },
@@ -281,7 +337,7 @@ struct StartView: View {
                 .textSelection(.enabled)
                 .speechSpellsOutCharacters()
                 .padding(.vertical, 14)
-            Text("Then come back here. Minecraft starts by itself.")
+            Text("Then come back here. Minecraft \(model.installed ? "starts" : "installs") by itself.")
                 .font(.callout).foregroundStyle(.secondary)
             HStack(spacing: 12) {
                 Button {

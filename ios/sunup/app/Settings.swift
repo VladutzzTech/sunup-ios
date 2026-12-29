@@ -2,6 +2,7 @@ import SwiftUI
 
 enum About {
     static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
+    static let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"
     static let releases = URL(string: "https://github.com/VladutzzTech/sunup-ios/releases")!
     static let issues = URL(string: "https://github.com/VladutzzTech/sunup-ios/issues")!
 }
@@ -106,6 +107,7 @@ final class SettingsModel: ObservableObject {
 
 struct SettingsView: View {
     @ObservedObject var model: SettingsModel
+    @ObservedObject var updates: UpdateModel
     @Environment(\.openURL) private var openURL
     @State private var showLogs = false
 
@@ -173,13 +175,29 @@ struct SettingsView: View {
 
     private var about: some View {
         section("About", note: "Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.") {
-            line("Launcher version") { Text(About.version).foregroundStyle(.secondary) }
+            line("Launcher version") { Text("\(About.version) (\(About.build))").foregroundStyle(.secondary) }
+            update
             line("Minecraft: Java Edition") { Text(Modrinth.game).foregroundStyle(.secondary) }
             link("Release notes", "arrow.up.right") { openURL(About.releases) }
             link("Logs", "chevron.right") { showLogs = true }
             link("Report a problem", "arrow.up.right") { openURL(About.issues) }
         }
     }
+
+    @ViewBuilder private var update: some View {
+        switch updates.state {
+        case .ready(let release):
+            link("Update to \(release.version) (\(release.buildVersion))", "arrow.down.app") {
+                Task { await updates.install() }
+            }
+        case .checking: line("Checking for updates…") { ProgressView() }
+        case .unknown: link("Check for updates", "arrow.clockwise", action: check)
+        case .current: link("Up to date. Check again", "arrow.clockwise", action: check)
+        case .failed: link("Couldn't check for updates. Try again", "arrow.clockwise", action: check)
+        }
+    }
+
+    private func check() { Task { await updates.check() } }
 
     private func section(_ title: String, note: String? = nil, @ViewBuilder rows: () -> some View) -> some View {
         Section { rows() } header: { Text(title) } footer: { if let note { Text(note) } }

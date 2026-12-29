@@ -4,7 +4,7 @@ version = "0.1.0"
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
-description = "What Sunup's own screens need from Horizon: converting a Java mod's content"
+description = "What Sunup's own screens need from Horizon: converting a Java mod's content and building the game files"
 
 [lib]
 crate-type = ["cdylib"]
@@ -12,6 +12,7 @@ crate-type = ["cdylib"]
 [dependencies]
 horizon-mod-package = { path = "../../../crates/horizon-mod-package", default-features = false }
 horizon-port-pack = { path = "../../../crates/horizon-port-pack" }
+horizon-prepare = { path = "../../../crates/horizon-prepare" }
 serde_json = "1"
 
 [lints]

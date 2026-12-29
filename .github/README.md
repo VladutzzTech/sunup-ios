@@ -38,11 +38,27 @@ rate and resolution open up after the first start, once the game has picked what
 Early. It has been run on one device, an iPhone 17 with iOS 27.0:
 
 - The game reaches its menu in about 12 seconds, and a new single-player world loads, plays and saves.
-- **The sign-in in this repo is untested.** It needs an Azure app that Mojang has approved, and there isn't one yet.
+- **The sign-in** has worked for one tester with Sunup's own client ID. Your own build needs your own approved client ID.
+- **Install game** and **Update** were tested in the simulator only.
 - Downloading, installing and removing add-ons was tested on a Mac. No add-on has been tried in the game on an iPhone.
 - Long sessions, multiplayer, the Nether and iPad are untested.
 - The graphics benchmark in the video settings doesn't work: iOS doesn't let an app start a second process.
 - The narrator doesn't work on iOS.
+
+## Get it without building
+
+The [releases](https://github.com/VladutzzTech/sunup-ios/releases) have an IPA to sideload with
+[SideStore](https://sidestore.io) or [AltStore](https://altstore.io). In SideStore, add this source to get updates too:
+
+```text
+https://raw.githubusercontent.com/VladutzzTech/sunup-ios/sunup/ios/sunup/source.json
+```
+
+That IPA has no Minecraft files and can't install them. Make them from your own copy (step 3 below), then put the
+`resources` folder in **Files > On My iPhone > Sunup**. An update keeps the game files and worlds you have.
+
+Sunup looks for a newer build when it opens and shows **Update**. iOS doesn't let an app replace itself, so the button
+hands the new version to SideStore or AltStore.
 
 ## Build it
 
@@ -97,6 +113,19 @@ cargo +1.99.1 run --locked --profile fast -p horizon-prepare -- \
     --prepare --complete --server-jar <path to server.jar> --output ios/sunup/resources
 ```
 
+**Or let the app do it.** With the computed tables in the build, Sunup shows an **Install game** button: after a
+sign-in with an account that owns Java Edition, it downloads the game from Mojang's servers (about 530 MB) and builds
+these files on the device, without a computer or Java. Pack the tables from the folder you just prepared, and `build.sh`
+adds them:
+
+```sh
+cargo +1.99.1 run --locked --profile fast -p horizon-prepare -- \
+    pack-facts --resources ios/sunup/resources --out target/sunup-facts.zip
+```
+
+The tables are computed from Minecraft, so they are not in this repository
+([why](../docs/prepare-without-java.md#what-it-means-legally)).
+
 ### 4. Put it on the phone
 
 `xcrun devicectl list devices` shows your device's ID.
@@ -130,9 +159,12 @@ Open Sunup, tap **Sign in and play**, and enter the code on Microsoft's page.
 | `app/Convert.swift` | Calls the mod converter in [`ios/rust/sunup-tools`](../ios/rust/sunup-tools) |
 | `app/Settings.swift` | The settings, storage, logs and links |
 | `app/GameFiles.swift` | Reads and writes the game's own settings files |
+| `app/Install.swift` | Downloads Minecraft from Mojang and builds the game files, in builds that have the tables |
+| `app/Update.swift` | Looks for a newer build and hands it to SideStore or AltStore |
 | `app/icon/draw.swift` | Draws the icon |
 | `app/fonts` | Jersey 10, the font of the Sunup logo, and its licence |
 | `build.sh` | Builds the engine and the app, and signs it |
+| `source.json` | The newest release, for the Update button, SideStore and AltStore |
 
 ## Licence
 

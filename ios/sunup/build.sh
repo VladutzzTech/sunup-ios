@@ -5,6 +5,7 @@
 #   PROFILE     the path of the .mobileprovision                  required
 #   BUNDLE_ID   the app's ID, which the profile must cover        required
 #   CLIENT_ID   your own Azure app's client ID, for sign-in
+#   FACTS       the tables for the Install game button (default: target/sunup-facts.zip, if it is there)
 #   OUT_DIR     where the app goes, instead of ~/Library/Caches/Sunup
 #   SKIP_ENGINE=1  reuses the engine built last time
 set -eu
@@ -37,6 +38,12 @@ plutil -replace MicrosoftClientID -string "${CLIENT_ID:-}" "$app/Info.plist"
 cp "$PROFILE" "$app/embedded.mobileprovision"
 # The font's licence has to travel with it.
 cp "$here"/app/fonts/* "$app/"
+facts=${FACTS:-"$root/target/sunup-facts.zip"}
+if [ -f "$facts" ] || [ -n "${FACTS:-}" ]; then
+    cp "$facts" "$app/facts.zip"
+else
+    echo "note: no $facts, so this build has no Install game button" >&2
+fi
 
 # The icon: actool compiles the one drawing into every size and adds its keys to the Info.plist.
 icons="$out/Assets.xcassets"

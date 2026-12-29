@@ -3,9 +3,10 @@
 //! its own, so the app can use it without loading the game.
 
 use std::ffi::{CStr, CString, c_char};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use horizon_mod_package::{Package, find, mod_list};
+use horizon_prepare::facts::{Sources, assemble};
 
 /// Checks the jar at `jar` and carries what ports into the folder `out`. Returns JSON to free
 /// with [`sunup_free`]: the check, or `{"error": "..."}`. Blocks: call it off the main
@@ -66,5 +67,55 @@ pub unsafe extern "C" fn sunup_free(text: *mut c_char) {
     if !text.is_null() {
         // SAFETY: made by `CString::into_raw` above.
         drop(unsafe { CString::from_raw(text) });
+    }
+}
+
+/// Builds the game files in the folder `out` from the computed tables in `facts` and the player's
+/// own client jar, asset index and asset store, without Java (docs/prepare-without-java.md). The
+/// sounds are not assembled, so they must already be in `out`. Returns an error to free with
+/// [`sunup_free`], or null when the game can start with nothing missing. Blocks: call it off the
+/// main thread.
+///
+/// # Safety
+/// Every argument is a valid NUL-terminated string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn sunup_assemble(
+    facts: *const c_char,
+    jar: *const c_char,
+    index: *const c_char,
+    store: *const c_char,
+    out: *const c_char,
+) -> *mut c_char {
+    // SAFETY: the caller passes valid C strings.
+    let path = |p| PathBuf::from(unsafe { CStr::from_ptr(p) }.to_string_lossy().into_owned());
+    let (facts, jar, index, store, out) =
+        (path(facts), path(jar), path(index), path(store), path(out));
+    let built = std::panic::catch_unwind(|| build(&facts, &jar, &index, &store, &out))
+        .unwrap_or_else(|_| Err("the game files could not be built".to_owned()));
+    match built {
+        Ok(()) => std::ptr::null_mut(),
+        Err(error) => CString::new(error.replace('\0', ""))
+            .unwrap_or_default()
+            .into_raw(),
+    }
+}
+
+fn build(facts: &Path, jar: &Path, index: &Path, store: &Path, out: &Path) -> Result<(), String> {
+    let sources = Sources {
+        facts,
+        client_jar: jar,
+        asset_index: index,
+        assets_dir: Some(store),
+    };
+    assemble(&sources, out, &|_| {}, &|_| {})?;
+    // `assemble` only logs an asset it could not add.
+    let missing: Vec<_> = horizon_prepare::missing_extras(out)
+        .into_iter()
+        .map(|(_, what)| what)
+        .collect();
+    if missing.is_empty() {
+        Ok(())
+    } else {
+        Err(format!("missing: {}", missing.join(", ")))
     }
 }

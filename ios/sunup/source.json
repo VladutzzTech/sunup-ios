@@ -1,0 +1,30 @@
+{
+  "name": "Sunup",
+  "subtitle": "Minecraft: Java Edition on iPhone, with your own copy",
+  "website": "https://github.com/VladutzzTech/sunup-ios",
+  "tintColor": "FFB66B",
+  "apps": [
+    {
+      "name": "Sunup",
+      "bundleIdentifier": "io.github.vladutzztech.sunup",
+      "developerName": "VladutzzTech",
+      "subtitle": "Minecraft: Java Edition 26.4.1",
+      "localizedDescription": "Plays Minecraft: Java Edition 26.4.1 on the Horizon engine. You need an account that owns Java Edition, and the game files made from your own copy: this build doesn't include them and can't install them.\n\nNot an official Minecraft product. Not approved by or associated with Mojang or Microsoft.",
+      "iconURL": "https://raw.githubusercontent.com/VladutzzTech/sunup-ios/sunup/ios/sunup/docs/icon.png",
+      "tintColor": "FFB66B",
+      "category": "games",
+      "versions": [
+        {
+          "version": "1.1",
+          "buildVersion": "3",
+          "date": "2026-12-29",
+          "localizedDescription": "Updates from inside the app, and a new look.",
+          "downloadURL": "https://github.com/VladutzzTech/sunup-ios/releases/download/sunup-v1.1-beta.2/Sunup-1.1-build-3.ipa",
+          "size": 70029951,
+          "minOSVersion": "17.0"
+        }
+      ],
+      "appPermissions": { "entitlements": [], "privacy": {} }
+    }
+  ]
+}
