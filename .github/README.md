@@ -16,6 +16,9 @@ later. Older versions get the system's plain ones, which are untested.
 > **You bring your own Minecraft.** Sunup contains none of Mojang's files, and it only starts for a Microsoft
 > account that owns Java Edition.
 
+> **You need [SideInstaller](https://github.com/FrizzleM/SideInstaller) or [SideStore](https://sidestore.io)** to
+> install Sunup and its updates. See [how to get it](#get-it-without-building).
+
 ## Add-ons and settings
 
 ![The Add-ons tab, listing resource packs from Modrinth](../ios/sunup/docs/add-ons.png)
@@ -38,7 +41,7 @@ rate and resolution open up after the first start, once the game has picked what
 Early. It has been run on one device, an iPhone 17 with iOS 27.0:
 
 - The game reaches its menu in about 12 seconds, and a new single-player world loads, plays and saves.
-- **The sign-in** has worked for one tester with Sunup's own client ID. Your own build needs your own approved client ID.
+- **The sign-in** has worked for two people with Sunup's own client ID. Your own build needs your own approved client ID.
 - **Install game** was tested in the simulator only.
 - **Update** worked on an iPhone with SideInstaller. It hasn't been tried with SideStore or AltStore.
 - Downloading, installing and removing add-ons was tested on a Mac. No add-on has been tried in the game on an iPhone.
@@ -48,20 +51,47 @@ Early. It has been run on one device, an iPhone 17 with iOS 27.0:
 
 ## Get it without building
 
-The [releases](https://github.com/VladutzzTech/sunup-ios/releases) have an IPA to sideload with
-[SideInstaller](https://github.com/FrizzleM/SideInstaller), [SideStore](https://sidestore.io) or
-[AltStore](https://altstore.io). SideStore and AltStore can also follow this source:
+**You need SideInstaller or SideStore, both to install Sunup and to update it.** Sunup isn't on the App Store, and
+iOS won't open an IPA by itself. One of these free apps has to sign it with your Apple account and install it:
+
+| App | Good to know |
+|---|---|
+| [SideInstaller](https://github.com/FrizzleM/SideInstaller) | On iOS 27 it can be set up without a computer |
+| [SideStore](https://sidestore.io) | Needs a computer the first time |
+
+You only need one. [AltStore](https://altstore.io) should work too. Get them only from these links, because a fake
+copy could steal your Apple account.
+
+### Install Sunup
+
+1. Set up SideInstaller or SideStore with the guide on its page.
+2. Download the newest `.ipa` from the [releases](https://github.com/VladutzzTech/sunup-ios/releases) on your iPhone.
+3. Open the `.ipa` in SideInstaller or SideStore and install it.
+4. Add the game files. The IPA has no Minecraft files and can't install them, so make them on a computer from your own
+   copy ([step 3](#3-prepare-the-game-files) below). Then put the `resources` folder in
+   **Files > On My iPhone > Sunup**.
+5. Open Sunup and tap **Sign in and play**. The Microsoft account has to own Java Edition.
+
+With a free Apple account, the app stops opening after 7 days unless SideInstaller or SideStore refreshes it.
+
+### Update Sunup
+
+**Keep SideInstaller or SideStore on your iPhone.** Sunup can't install an update without one of them.
+
+1. Open Sunup. If there is a newer version, it shows **Update**.
+2. Tap it, and pick the app you installed Sunup with if it asks.
+3. Confirm in that app. Your worlds and game files stay.
+
+- Use the same app and the same Apple account as the first time. Otherwise the update may arrive as a second Sunup,
+  without your worlds.
+- Don't delete Sunup to update it. That deletes your worlds.
+- Beta 2 and older don't know SideInstaller. Open the new `.ipa` in SideInstaller yourself this once.
+
+SideStore and AltStore can also follow this source for updates:
 
 ```text
 https://raw.githubusercontent.com/VladutzzTech/sunup-ios/sunup/ios/sunup/source.json
 ```
-
-That IPA has no Minecraft files and can't install them. Make them from your own copy (step 3 below), then put the
-`resources` folder in **Files > On My iPhone > Sunup**. An update keeps the game files and worlds you have.
-
-Sunup looks for a newer build when it opens and shows **Update**. iOS doesn't let an app replace itself, so the button
-hands the new version to SideInstaller, SideStore or AltStore. Use the app and the Apple account you installed Sunup
-with, or it may arrive as a second app.
 
 ## Build it
 
