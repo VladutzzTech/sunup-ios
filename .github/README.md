@@ -8,9 +8,10 @@ needs no Java on the phone. This fork holds Horizon as it was on 28 December 202
 [`ios/sunup`](../ios/sunup): the start screen, the Microsoft sign-in, add-ons, settings and the build for a real device. Horizon's own
 README is [here](../README.md).
 
-![The start screen: a block landscape before sunrise, with a button to sign in and play, and tabs for Play, Add-ons and Settings](../ios/sunup/docs/start-screen.png)
+![The start screen: a block landscape before sunrise, with a button to sign in and play, and a glass tab bar with Home, Add-ons, Settings and Search](../ios/sunup/docs/start-screen.png)
 
-The sun on the start screen rises as you get closer to playing.
+The sun on the start screen rises as you get closer to playing. The tab bar and buttons are Liquid Glass on iOS 26 and
+later. Older versions get the system's plain ones, which are untested.
 
 > **You bring your own Minecraft.** Sunup contains none of Mojang's files, and it only starts for a Microsoft
 > account that owns Java Edition.
@@ -130,12 +131,14 @@ Open Sunup, tap **Sign in and play**, and enter the code on Microsoft's page.
 | `app/Settings.swift` | The settings, storage, logs and links |
 | `app/GameFiles.swift` | Reads and writes the game's own settings files |
 | `app/icon/draw.swift` | Draws the icon |
+| `app/fonts` | Jersey 10, the font of the Sunup logo, and its licence |
 | `build.sh` | Builds the engine and the app, and signs it |
 
 ## Licence
 
 Sunup is under the [GNU LGPL 3.0 or later](../LICENSE), like Horizon. If you share a built app, Horizon's
-[third-party notices](../THIRD_PARTY_NOTICES.md) apply to it too.
+[third-party notices](../THIRD_PARTY_NOTICES.md) apply to it too. The logo's font, Jersey 10, is under the
+[SIL Open Font License](../ios/sunup/app/fonts/Jersey10-OFL.txt).
 
 Sunup is not part of the Horizon project.
 

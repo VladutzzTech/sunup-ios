@@ -19,14 +19,13 @@ enum AddOnKind: String, Codable, CaseIterable, Identifiable {
         }
     }
 
-    var note: String {
+    var note: String? {
         switch self {
-        case .mod: return "Horizon can't run Java code. Sunup converts a mod's blocks, items and recipes, and tells you if nothing would work."
+        case .mod: return "Only a mod's blocks, items and recipes work. Its code doesn't run."
         case .resourcepack:
-            return GameFiles.played ? "New packs are turned on the next time you play."
-                : "Play once first. After that, new packs are turned on for you."
-        case .shader: return "Experimental on iPhone, and slower. Turn one on under Installed."
-        case .datapack: return "Goes into one world. Horizon runs only part of what some packs do."
+            return GameFiles.played ? nil : "Play once first. After that, new packs turn on by themselves."
+        case .shader: return "Experimental and slow. Turn one on under Installed."
+        case .datapack: return "Each one goes into a single world. Some only partly work."
         }
     }
 

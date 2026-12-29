@@ -110,21 +110,15 @@ struct SettingsView: View {
     @State private var showLogs = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            PageTitle("Settings")
-            ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
-                    if let problem = model.problem {
-                        Text(problem).font(.callout).foregroundStyle(Ink.alert)
-                    }
-                    video
-                    controls
-                    storage
-                    about
-                }
-                .padding(.bottom, 16)
+        Form {
+            if let problem = model.problem {
+                Text(problem).font(.callout).foregroundStyle(Ink.alert).listRowBackground(Color.clear)
             }
+            Group { video; controls; storage; about }.listRowBackground(Ink.row)
         }
+        .scrollContentBackground(.hidden)
+        .navigationTitle("Settings")
+        .navigationBarTitleDisplayMode(.inline)
         .tint(Ink.ember)
         .onAppear { model.load() }
         .task { await model.measure() }
@@ -132,8 +126,7 @@ struct SettingsView: View {
     }
 
     private var video: some View {
-        section("Video", note: model.played ? "A lower resolution runs faster and uses less battery. Your screen shows at most \(UIScreen.main.maximumFramesPerSecond) fps."
-                : "Play once first. The game then picks settings for this device, and you can change them here.") {
+        section("Video", note: videoNote) {
             Group {
             line("Frame rate") {
                 Picker("Frame rate", selection: $model.fps) {
@@ -148,14 +141,20 @@ struct SettingsView: View {
         }
     }
 
+    private var videoNote: String? {
+        guard model.played else { return "Play once first. The game picks these for your device." }
+        let most = UIScreen.main.maximumFramesPerSecond
+        return most < 120 ? "This screen shows at most \(most) fps." : nil
+    }
+
     private var controls: some View {
         section("Controls") {
             slider("Look sensitivity", value: $model.sensitivity, in: 0.3...2, step: 0.1,
                    shown: model.sensitivity.formatted(.percent.precision(.fractionLength(0))), save: model.saveTouch)
             slider("Button size", value: $model.buttonSize, in: 0.5...1.5, step: 0.1,
                    shown: model.buttonSize.formatted(.percent.precision(.fractionLength(0))), save: model.saveTouch)
-            Toggle("Left-handed layout", isOn: $model.leftHanded).frame(minHeight: 44)
-            Toggle("Auto-jump", isOn: $model.autoJump).frame(minHeight: 44)
+            Toggle("Left-handed layout", isOn: $model.leftHanded)
+            Toggle("Auto-jump", isOn: $model.autoJump)
                 .disabled(!model.played).opacity(model.played ? 1 : 0.5)
         }
     }
@@ -174,8 +173,8 @@ struct SettingsView: View {
 
     private var about: some View {
         section("About", note: "Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.") {
-            line("Launcher version") { Text(About.version).foregroundStyle(Ink.soft) }
-            line("Minecraft: Java Edition") { Text(Modrinth.game).foregroundStyle(Ink.soft) }
+            line("Launcher version") { Text(About.version).foregroundStyle(.secondary) }
+            line("Minecraft: Java Edition") { Text(Modrinth.game).foregroundStyle(.secondary) }
             link("Release notes", "arrow.up.right") { openURL(About.releases) }
             link("Logs", "chevron.right") { showLogs = true }
             link("Report a problem", "arrow.up.right") { openURL(About.issues) }
@@ -183,36 +182,29 @@ struct SettingsView: View {
     }
 
     private func section(_ title: String, note: String? = nil, @ViewBuilder rows: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(title).font(.headline).foregroundStyle(Ink.text).accessibilityAddTraits(.isHeader)
-            VStack(alignment: .leading, spacing: 4, content: rows)
-                .foregroundStyle(Ink.text)
-                .padding(.horizontal, 16).padding(.vertical, 8)
-                .background(Ink.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            if let note { Text(note).font(.footnote).foregroundStyle(Ink.soft) }
-        }
+        Section { rows() } header: { Text(title) } footer: { if let note { Text(note) } }
     }
 
     private func line(_ title: String, @ViewBuilder value: () -> some View) -> some View {
-        HStack(spacing: 16) { Text(title); Spacer(minLength: 0); value() }.frame(minHeight: 44)
+        HStack(spacing: 16) { Text(title); Spacer(minLength: 0); value() }
     }
 
     private func amount(_ bytes: Int64) -> some View {
-        Text(bytes.formatted(.byteCount(style: .file))).foregroundStyle(Ink.soft).monospacedDigit()
+        Text(bytes.formatted(.byteCount(style: .file))).foregroundStyle(.secondary).monospacedDigit()
     }
 
     private func slider(_ title: String, value: Binding<Double>, in range: ClosedRange<Double>, step: Double,
                         shown: String, save: @escaping () -> Void) -> some View {
         line(title) {
             Slider(value: value, in: range, step: step) { Text(title) } onEditingChanged: { if !$0 { save() } }
-                .frame(maxWidth: 240).accessibilityValue(shown)
-            Text(shown).foregroundStyle(Ink.soft).monospacedDigit().frame(width: 56, alignment: .trailing)
+                .frame(maxWidth: 260).accessibilityValue(shown)
+            Text(shown).foregroundStyle(.secondary).monospacedDigit().frame(width: 56, alignment: .trailing)
         }
     }
 
     private func link(_ title: String, _ icon: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            line(title) { Image(systemName: icon).foregroundStyle(Ink.soft) }.contentShape(Rectangle())
+            line(title) { Image(systemName: icon).foregroundStyle(.secondary) }.contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
@@ -227,7 +219,7 @@ private struct LogsView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("Logs can hold private details, such as your player name. Read them before you share them.")
+                    Text("Logs can hold private details like your player name. Check them before you share.")
                         .font(.footnote).foregroundStyle(.secondary)
                     Text(text).font(.caption.monospaced()).textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -255,7 +247,7 @@ private struct LogsView: View {
     /// The last 64 KB: enough to see what went wrong, and quick to show.
     private static func end(of url: URL) -> String {
         guard let file = try? FileHandle(forReadingFrom: url), let size = try? file.seekToEnd(), size > 0
-        else { return "Nothing here yet. Logs appear after you play." }
+        else { return "No log yet." }
         defer { try? file.close() }
         try? file.seek(toOffset: size > 65536 ? size - 65536 : 0)
         return String(decoding: (try? file.readToEnd()) ?? Data(), as: UTF8.self)

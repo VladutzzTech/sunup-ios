@@ -43,7 +43,7 @@ final class StartModel: ObservableObject {
                 remember(session.name)
                 code = nil
                 starting = true
-                status = "The screen may go dark for a few seconds."
+                status = "Starting Minecraft. The screen may go dark for a few seconds."
                 // Lets the sunrise finish: the game holds the main thread once it starts.
                 try await Task.sleep(nanoseconds: 1_100_000_000)
                 // The game takes over the scene as if it were in front, so wait until it is.
@@ -84,35 +84,24 @@ final class StartModel: ObservableObject {
 }
 
 enum Ink {
-    static let text = Color(hex: 0xF6F1EA)
-    static let soft = Color(hex: 0xC3C9D6)
     static let ember = Color(hex: 0xFFB66B)
     static let onEmber = Color(hex: 0x24130A)
     static let alert = Color(hex: 0xFF9C8A)
     static let veil = Color(hex: 0x060B16)
-    static let card = Color.white.opacity(0.08)
+    static let row = Color.white.opacity(0.09)
 }
 
-enum Page: String, CaseIterable, Identifiable {
-    case play = "Play", addOns = "Add-ons", settings = "Settings"
-    var id: String { rawValue }
-    var icon: String {
-        switch self {
-        case .play: return "play.fill"
-        case .addOns: return "puzzlepiece.extension.fill"
-        case .settings: return "gearshape.fill"
-        }
-    }
-}
+enum Page: Hashable { case home, addOns, settings, search }
 
 struct StartView: View {
     @ObservedObject var model: StartModel
     @StateObject private var addOns = AddOnsModel()
     @StateObject private var settings = SettingsModel()
-    @State var page = Page.play
+    @State var page = Page.home
     @Environment(\.openURL) private var openURL
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var arrived = false
+    @State private var lastPlayed = GameFiles.lastPlayed
 
     /// How far the sun is up: it follows the way to the game.
     private var light: Double {
@@ -123,93 +112,114 @@ struct StartView: View {
     }
 
     var body: some View {
-        ZStack(alignment: .leading) {
-            Dawn(light: light)
-                .animation(reduceMotion ? nil : .easeInOut(duration: 1.1), value: light)
-                .ignoresSafeArea()
-            LinearGradient(stops: [
-                .init(color: Ink.veil.opacity(0.86), location: 0),
-                .init(color: Ink.veil.opacity(0.7), location: 0.36),
-                .init(color: Ink.veil.opacity(0), location: 0.68),
-            ], startPoint: .leading, endPoint: .trailing)
-            .ignoresSafeArea()
-
-            if page != .play { Ink.veil.opacity(0.72).ignoresSafeArea() }
-
-            HStack(spacing: 0) {
-                // Nothing to switch to while signing in or starting.
-                if !model.busy { rail }
-                switch page {
-                case .play:
-                    ViewThatFits(in: .vertical) {
-                        panel
-                        ScrollView { panel }.scrollBounceBehavior(.basedOnSize)
-                    }
-                    .frame(maxWidth: 440, alignment: .leading)
-                    .padding(.horizontal, 24)
-                    .padding(.vertical, 12)
-                case .addOns:
-                    AddOnsView(model: addOns).modifier(Sheet())
-                case .settings:
-                    SettingsView(model: settings).modifier(Sheet())
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .preferredColorScheme(.dark)
-        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-        .animation(.easeOut(duration: 0.24), value: model.code?.userCode)
-        .animation(.easeOut(duration: 0.24), value: model.busy)
-        .onAppear { arrived = true }
+        tabs
+            .tint(Ink.ember)
+            .preferredColorScheme(.dark)
+            .statusBarHidden()
+            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+            .animation(.easeOut(duration: 0.24), value: model.code?.userCode)
+            .animation(.easeOut(duration: 0.24), value: model.busy)
+            .onAppear { arrived = true }
+            // Add-ons and Search show one shared list, so it is loaded and reports back here, once.
+            .onChange(of: page) { if page != .search { addOns.text = "" } }
+            .task(id: listed) { if listed != nil { await addOns.search() } }
+            .alert("Add-ons", isPresented: .init(
+                get: { addOns.message != nil }, set: { if !$0 { addOns.message = nil } })) {
+                Button("OK") {}
+            } message: { Text(addOns.message ?? "") }
     }
 
-    private var rail: some View {
-        VStack(spacing: 8) {
-            ForEach(Page.allCases) { item in
-                Button { page = item } label: {
-                    VStack(spacing: 4) {
-                        Image(systemName: item.icon).font(.title3)
-                        Text(item.rawValue).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
-                    }
-                    .foregroundStyle(page == item ? Ink.ember : Ink.soft)
-                    .frame(width: 76, height: 64)
-                    .background(page == item ? Ink.card : .clear,
-                                in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(page == item ? .isSelected : [])
+    /// What the list should show, or nil while neither of its tabs is open.
+    private var listed: String? {
+        page == .addOns || page == .search ? "\(addOns.kind.rawValue) \(addOns.text)" : nil
+    }
+
+    /// The system's own tab bar: Liquid Glass from iOS 26, the plain one before that.
+    @ViewBuilder private var tabs: some View {
+        if #available(iOS 18, *) {
+            TabView(selection: $page) {
+                Tab("Home", systemImage: "house.fill", value: Page.home) { home }
+                Tab("Add-ons", systemImage: "puzzlepiece.extension.fill", value: Page.addOns) { browse }
+                Tab("Settings", systemImage: "gearshape.fill", value: Page.settings) { options }
+                Tab(value: Page.search, role: .search) { search }
+            }
+        } else {
+            TabView(selection: $page) {
+                home.tabItem { Label("Home", systemImage: "house.fill") }.tag(Page.home)
+                browse.tabItem { Label("Add-ons", systemImage: "puzzlepiece.extension.fill") }.tag(Page.addOns)
+                options.tabItem { Label("Settings", systemImage: "gearshape.fill") }.tag(Page.settings)
+                search.tabItem { Label("Search", systemImage: "magnifyingglass") }.tag(Page.search)
             }
         }
-        .padding(.leading, 12)
-        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+    }
+
+    private var browse: some View {
+        NavigationStack { AddOnsView(model: addOns).background { scene(dim: 0.66) } }
+    }
+
+    private var search: some View {
+        NavigationStack {
+            AddOnsView(model: addOns, searching: true).background { scene(dim: 0.66) }
+                .searchable(text: $addOns.text, placement: .navigationBarDrawer(displayMode: .always),
+                            prompt: "Search Modrinth")
+                .autocorrectionDisabled().textInputAutocapitalization(.never)
+        }
+    }
+
+    private var options: some View {
+        NavigationStack { SettingsView(model: settings).background { scene(dim: 0.66) } }
+    }
+
+    private func scene(dim: Double) -> some View {
+        ZStack {
+            Dawn(light: light).animation(reduceMotion ? nil : .easeInOut(duration: 1.1), value: light)
+            Ink.veil.opacity(dim)
+        }
+        .ignoresSafeArea()
+    }
+
+    private var home: some View {
+        ViewThatFits(in: .vertical) {
+            panel
+            ScrollView { panel }.scrollBounceBehavior(.basedOnSize)
+        }
+        .frame(maxWidth: 460, maxHeight: .infinity, alignment: .leading)
+        .padding(.horizontal, 24)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            ZStack {
+                scene(dim: 0)
+                LinearGradient(stops: [
+                    .init(color: Ink.veil.opacity(0.8), location: 0),
+                    .init(color: Ink.veil.opacity(0.6), location: 0.36),
+                    .init(color: Ink.veil.opacity(0), location: 0.68),
+                ], startPoint: .leading, endPoint: .trailing)
+                .ignoresSafeArea()
+            }
+        }
+        // Nothing to switch to while signing in or starting.
+        .toolbar(model.busy ? .hidden : .visible, for: .tabBar)
     }
 
     private var panel: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if let code = model.code { signIn(code) } else { home }
+            if let code = model.code { signIn(code) } else { welcome }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var home: some View {
+    private var welcome: some View {
         VStack(alignment: .leading, spacing: 0) {
+            // The logo is Jersey 10, a pixel font. Everything else is the system font.
             Text("Sunup")
-                .font(.system(size: 58, weight: .heavy)).fontWidth(.expanded)
+                .font(.custom("Jersey10-Regular", size: 96, relativeTo: .largeTitle))
                 .lineLimit(1).minimumScaleFactor(0.6)
-                .foregroundStyle(Ink.text)
                 .accessibilityAddTraits(.isHeader)
-            Text("Minecraft: Java Edition 26.4.1")
-                .font(.body.weight(.medium)).foregroundStyle(Ink.soft)
-
-            Text(greeting)
-                .font(.title3.weight(.semibold)).foregroundStyle(Ink.text)
-                .padding(.top, 36)
-            detail.padding(.top, 4)
-
+            Text("Minecraft: Java Edition 26.4.1").foregroundStyle(.secondary)
+            detail.padding(.top, 20)
             HStack(spacing: 12) {
                 Button { play() } label: {
-                    HStack(spacing: 10) {
+                    HStack(spacing: 8) {
                         if model.busy {
                             ProgressView().tint(Ink.onEmber)
                         } else {
@@ -217,15 +227,17 @@ struct StartView: View {
                         }
                         Text(model.signedIn ? "Play" : "Sign in and play")
                     }
+                    .fontWeight(.semibold).foregroundStyle(Ink.onEmber).padding(.horizontal, 12)
                 }
-                .buttonStyle(Main())
+                .glass(prominent: true)
                 .disabled(model.busy)
                 if model.signedIn && !model.busy {
-                    Button("Sign out") { model.signOut() }.buttonStyle(Quiet())
+                    Button("Sign out") { model.signOut() }.glass()
                 } else if model.busy && !model.starting {
-                    Button("Cancel") { model.cancel() }.buttonStyle(Quiet())
+                    Button("Cancel") { model.cancel() }.glass()
                 }
             }
+            .controlSize(.large)
             .padding(.top, 20)
         }
     }
@@ -237,12 +249,6 @@ struct StartView: View {
         } else { model.start() }
     }
 
-    private var greeting: String {
-        if model.starting { return "Starting Minecraft" }
-        if model.signedIn { return model.player.map { "Welcome back, \($0)" } ?? "Welcome back" }
-        return "Sign in to start playing"
-    }
-
     @ViewBuilder private var detail: some View {
         if model.failed {
             Label(model.status, systemImage: "exclamationmark.triangle.fill")
@@ -250,20 +256,23 @@ struct StartView: View {
                 .fixedSize(horizontal: false, vertical: true)
         } else {
             Text(model.status.isEmpty ? idle : model.status)
-                .font(.callout).foregroundStyle(Ink.soft)
+                .font(.callout)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
 
     private var idle: String {
-        model.signedIn ? "Your worlds are on this device."
-            : "Use the Microsoft account that owns Java Edition."
+        guard model.signedIn else { return "Use the Microsoft account that owns Java Edition." }
+        return [
+            lastPlayed.map { "Last played: \($0.name), \($0.when)" },
+            model.player.map { "Signed in as \($0)" },
+        ].compactMap { $0 }.joined(separator: "\n")
     }
 
     private func signIn(_ code: Account.DeviceCode) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("Enter this code on Microsoft's page")
-                .font(.title3.weight(.semibold)).foregroundStyle(Ink.text)
+                .font(.title3.weight(.semibold))
                 .accessibilityAddTraits(.isHeader)
             Text(code.userCode)
                 .font(.system(size: 52, weight: .bold, design: .monospaced))
@@ -273,63 +282,36 @@ struct StartView: View {
                 .speechSpellsOutCharacters()
                 .padding(.vertical, 14)
             Text("Then come back here. Minecraft starts by itself.")
-                .font(.callout).foregroundStyle(Ink.soft)
+                .font(.callout).foregroundStyle(.secondary)
             HStack(spacing: 12) {
-                Button("Copy code and open Microsoft") {
+                Button {
                     UIPasteboard.general.string = code.userCode
                     openURL(code.page)
+                } label: {
+                    Text("Copy code and open Microsoft").fontWeight(.semibold).foregroundStyle(Ink.onEmber)
                 }
-                .buttonStyle(Main())
-                Button("Cancel") { model.cancel() }.buttonStyle(Quiet())
+                .glass(prominent: true)
+                Button("Cancel") { model.cancel() }.glass()
             }
+            .controlSize(.large)
             .padding(.top, 24)
             HStack(spacing: 8) {
-                ProgressView().controlSize(.small).tint(Ink.soft)
-                Text(model.status).font(.footnote).foregroundStyle(Ink.soft)
+                ProgressView().controlSize(.small)
+                Text(model.status).font(.footnote).foregroundStyle(.secondary)
             }
             .padding(.top, 16)
         }
     }
 }
 
-struct PageTitle: View {
-    let text: String
-    init(_ text: String) { self.text = text }
-    var body: some View {
-        Text(text).font(.title.weight(.heavy)).fontWidth(.expanded).lineLimit(1)
-            .foregroundStyle(Ink.text).accessibilityAddTraits(.isHeader)
-    }
-}
-
-/// A page beside the rail, wide enough to read but not stretched across an iPad.
-private struct Sheet: ViewModifier {
-    func body(content: Content) -> some View {
-        content.frame(maxWidth: 760, maxHeight: .infinity, alignment: .topLeading)
-            .padding(.horizontal, 24).padding(.top, 16)
-            .frame(maxWidth: .infinity)
-    }
-}
-
-private struct Main: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.body.weight(.bold)).foregroundStyle(Ink.onEmber)
-            .lineLimit(1).minimumScaleFactor(0.7)
-            .padding(.horizontal, 24).frame(minHeight: 52)
-            .background(Ink.ember, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .brightness(configuration.isPressed ? -0.08 : 0)
-            .scaleEffect(configuration.isPressed ? 0.98 : 1)
-            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
-    }
-}
-
-struct Quiet: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.body.weight(.semibold)).foregroundStyle(Ink.text)
-            .lineLimit(1)
-            .padding(.horizontal, 16).frame(minHeight: 52)
-            .contentShape(Rectangle())
-            .opacity(configuration.isPressed ? 0.6 : 1)
+extension View {
+    /// The system's glass buttons, or its bordered ones before iOS 26.
+    @ViewBuilder func glass(prominent: Bool = false) -> some View {
+        if #available(iOS 26, *) {
+            if prominent { buttonStyle(.glassProminent) } else { buttonStyle(.glass).tint(.primary) }
+        } else {
+            if prominent { buttonStyle(.borderedProminent).buttonBorderShape(.capsule) }
+            else { buttonStyle(.bordered).buttonBorderShape(.capsule).tint(.primary) }
+        }
     }
 }

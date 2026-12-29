@@ -35,6 +35,8 @@ plutil -replace CFBundleIdentifier -string "$BUNDLE_ID" "$app/Info.plist"
 plutil -replace MicrosoftClientID -string "${CLIENT_ID:-}" "$app/Info.plist"
 [ -n "${CLIENT_ID:-}" ] || echo "warning: no CLIENT_ID, so this build can't sign in or start the game" >&2
 cp "$PROFILE" "$app/embedded.mobileprovision"
+# The font's licence has to travel with it.
+cp "$here"/app/fonts/* "$app/"
 
 # The icon: actool compiles the one drawing into every size and adds its keys to the Info.plist.
 icons="$out/Assets.xcassets"
